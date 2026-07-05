@@ -1,0 +1,7 @@
+Code,Name,Category,Unit,HSN,GST,Stock,Reorder,MRP,Cost,SellingPrice
+ITM1001,Premium Silk Saree,Saree,PCS,5407,5,100,10,5500,3000,5000
+ITM1002,Designer Lehenga,Bridal,SET,6104,12,20,5,15000,8000,13500
+ITM1003,Cotton Kurti,Casual,PCS,6204,12,150,20,1200,600,1000
+ITM1004,Mens Sherwani,Men,PCS,6201,5,30,5,8000,4500,7500
+ITM1005,Banarasi Silk Saree,Saree,PCS,5407,5,50,10,12000,7500,11000
+ITM1006,Party Wear Kurti,Casual,PCS,6204,12,80,15,2200,1100,2000
