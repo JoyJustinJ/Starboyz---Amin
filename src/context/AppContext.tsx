@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useState, useCallback } from 'react';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 export interface Item {
@@ -22,7 +22,7 @@ export interface DiscountScheme {
 export interface User {
   id: string;
   username: string;
-  password?: string; // Optional for security/mocking
+  password?: string;
   name: string;
   role: 'Super Admin' | 'Sub Admin';
 }
@@ -51,22 +51,23 @@ export interface AppState {
   currentUser: User | null;
 }
 
+// ─── Toast System ─────────────────────────────────────────────────────────────
+export interface Toast {
+  id: string;
+  message: string;
+  type: 'success' | 'error' | 'warning' | 'info';
+}
+
 // ─── Initial Data ────────────────────────────────────────────────────────────
-const initialItems: Item[] = [];
-
-const initialAccounts: Account[] = [];
-
-const initialSchemes: DiscountScheme[] = [];
-
 const initialUsers: User[] = [
   { id: 'U001', username: 'admin', password: '123', name: 'Admin', role: 'Super Admin' },
 ];
 
 const initialState: AppState = {
-  items: initialItems,
+  items: [],
   cart: [],
-  accounts: initialAccounts,
-  discountSchemes: initialSchemes,
+  accounts: [],
+  discountSchemes: [],
   stockEntries: [],
   sales: [],
   activeSchemeId: null,
@@ -75,6 +76,31 @@ const initialState: AppState = {
   users: initialUsers,
   currentUser: null,
 };
+
+// ─── LocalStorage Persistence ─────────────────────────────────────────────────
+const STORAGE_KEY = 'master_assist_state_v3';
+
+function loadState(): AppState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return initialState;
+    const parsed = JSON.parse(raw) as AppState;
+    // Always reset cart on load; keep currentUser session
+    return { ...parsed, cart: [] };
+  } catch {
+    return initialState;
+  }
+}
+
+function saveState(state: AppState): void {
+  try {
+    // Don't persist cart to avoid stale checkouts
+    const { cart: _cart, ...rest } = state;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...rest, cart: [] }));
+  } catch {
+    // Storage quota exceeded – silently ignore
+  }
+}
 
 // ─── Actions ──────────────────────────────────────────────────────────────────
 type Action =
@@ -101,12 +127,15 @@ type Action =
   | { type: 'LOGOUT' }
   | { type: 'ADD_USER';           payload: User }
   | { type: 'UPDATE_USER';        payload: User }
+  | { type: 'DELETE_USER';        payload: string }
   | { type: 'CLEAR_TRANSACTIONS' }
   | { type: 'RESET_STOCK' }
   | { type: 'CLEAR_CUSTOMERS' }
+  | { type: 'CLEAR_STOCK_ENTRIES' }
+  | { type: 'CLEAR_ITEMS' }
   | { type: 'FACTORY_RESET' }
-  | { type: 'ADD_CATEGORY'; payload: string }
-  | { type: 'DELETE_USER';        payload: string };
+  | { type: 'ADD_CATEGORY';       payload: string }
+  | { type: 'DELETE_CATEGORY';    payload: string };
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -168,7 +197,7 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, items: newItems, stockEntries: [...state.stockEntries, entry] };
     }
     case 'RESTORE_STATE':
-      return action.payload;
+      return { ...action.payload, cart: [] };
     case 'LOGIN':
       return { ...state, currentUser: action.payload };
     case 'LOGOUT':
@@ -185,17 +214,17 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, items: state.items.map(i => ({ ...i, stock: 0 })) };
     case 'CLEAR_CUSTOMERS':
       return { ...state, accounts: state.accounts.filter(a => a.type !== 'Customer') };
+    case 'CLEAR_STOCK_ENTRIES':
+      return { ...state, stockEntries: [] };
+    case 'CLEAR_ITEMS':
+      return { ...state, items: [], stockEntries: [] };
     case 'FACTORY_RESET':
-      return { ...initialState, currentUser: state.currentUser }; // Keep login session
-    case 'ADD_ACCOUNT':
-      return { ...state, accounts: [...state.accounts, action.payload] };
-    case 'DELETE_ACCOUNT':
-      return { ...state, accounts: state.accounts.filter(a => a.code !== action.payload) };
+      return { ...initialState, currentUser: state.currentUser };
     case 'ADD_CATEGORY':
       if (state.categories.includes(action.payload)) return state;
       return { ...state, categories: [...state.categories, action.payload] };
-    case 'ADD_SCHEME': // Handled above, mapping ADD_SCHEME correctly. We can remove the duplicate at bottom.
-      return { ...state, discountSchemes: [...state.discountSchemes, action.payload] };
+    case 'DELETE_CATEGORY':
+      return { ...state, categories: state.categories.filter(c => c !== action.payload) };
     default:
       return state;
   }
@@ -213,12 +242,29 @@ interface AppContextValue {
   taxableAmt: number;
   totalTax: number;
   netPayable: number;
+  // Toast helpers
+  toasts: Toast[];
+  showToast: (message: string, type?: Toast['type']) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, dispatch] = useReducer(reducer, initialState);
+  const [state, dispatch] = useReducer(reducer, undefined, loadState);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+
+  // Persist state to localStorage on every change (debounced via useEffect)
+  useEffect(() => {
+    saveState(state);
+  }, [state]);
+
+  const showToast = useCallback((message: string, type: Toast['type'] = 'success') => {
+    const id = `toast-${Date.now()}-${Math.random()}`;
+    setToasts(prev => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 3500);
+  }, []);
 
   const activeScheme = state.discountSchemes.find(s => s.id === state.activeSchemeId && s.active) ?? null;
 
@@ -240,15 +286,70 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const taxableAmt = subTotal - schemeDiscount - manualDiscountAmt;
 
   const totalTax = state.cart.reduce((sum, item) => {
-    const itemBase = (item.qty * item.sellingPrice / subTotal) * taxableAmt;
+    const itemBase = subTotal > 0 ? (item.qty * item.sellingPrice / subTotal) * taxableAmt : 0;
     return sum + itemBase * (item.gst / 100);
   }, 0);
 
   const netPayable = Math.round(taxableAmt + totalTax);
 
   return (
-    <AppContext.Provider value={{ state, dispatch, activeScheme, subTotal, schemeDiscount, manualDiscountAmt, taxableAmt, totalTax, netPayable }}>
+    <AppContext.Provider value={{ state, dispatch, activeScheme, subTotal, schemeDiscount, manualDiscountAmt, taxableAmt, totalTax, netPayable, toasts, showToast }}>
       {children}
+      {/* Toast Notification Layer */}
+      <div
+        aria-live="polite"
+        aria-atomic="false"
+        style={{
+          position: 'fixed',
+          bottom: 24,
+          right: 24,
+          zIndex: 9999,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
+          pointerEvents: 'none',
+        }}
+      >
+        {toasts.map(t => (
+          <div
+            key={t.id}
+            role="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '10px 16px',
+              borderRadius: 6,
+              fontSize: 13,
+              fontWeight: 600,
+              color: 'white',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+              animation: 'toastIn 0.3s ease-out',
+              background:
+                t.type === 'success' ? '#1e8e3e' :
+                t.type === 'error'   ? '#d93025' :
+                t.type === 'warning' ? '#f29900' : '#1a73e8',
+              pointerEvents: 'auto',
+              minWidth: 240,
+              maxWidth: 380,
+            }}
+          >
+            <span style={{ fontSize: 16 }}>
+              {t.type === 'success' ? '✓' : t.type === 'error' ? '✕' : t.type === 'warning' ? '⚠' : 'ℹ'}
+            </span>
+            {t.message}
+          </div>
+        ))}
+      </div>
+      <style>{`
+        @keyframes toastIn {
+          from { opacity: 0; transform: translateY(12px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          @keyframes toastIn { from { opacity: 0; } to { opacity: 1; } }
+        }
+      `}</style>
     </AppContext.Provider>
   );
 };

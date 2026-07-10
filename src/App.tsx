@@ -11,6 +11,7 @@ import { StockManagement } from './pages/StockManagement';
 import { RateMaster } from './pages/RateMaster';
 import { Reports } from './pages/Reports';
 import { DatabaseManagement } from './pages/DatabaseManagement';
+import { BarcodeGenerator } from './pages/BarcodeGenerator';
 import { Login } from './components/Login';
 import { useApp } from './context/AppContext';
 import './index.css';
@@ -35,6 +36,7 @@ function App() {
       case 'stockanalysis': return <RateMaster />;   // re-uses RateMaster's "Stock Analysis" tab
       case 'reports':       return <Reports />;
       case 'database':      return <DatabaseManagement />;
+      case 'barcodegen':    return <BarcodeGenerator />;
       default:
         return (
           <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>

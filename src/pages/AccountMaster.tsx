@@ -3,7 +3,7 @@ import { Plus, Edit2, Trash2, Search, Upload, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export const AccountMaster: React.FC = () => {
-  const { state, dispatch } = useApp();
+  const { state, dispatch, showToast } = useApp();
   const [filter, setFilter] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -27,11 +27,13 @@ export const AccountMaster: React.FC = () => {
   };
 
   const handleSaveAccount = () => {
-    if (!formData.name) return alert('Name is required');
+    if (!formData.name) return showToast('Name is required.', 'error');
     if (editingAccount) {
-      dispatch({ type: 'UPDATE_ACCOUNT', payload: formData });
+      dispatch({ type: 'UPDATE_ACCOUNT', payload: formData as any });
+      showToast('Account updated successfully.', 'success');
     } else {
-      dispatch({ type: 'ADD_ACCOUNT', payload: formData });
+      dispatch({ type: 'ADD_ACCOUNT', payload: formData as any });
+      showToast(`Account "${formData.name}" added.`, 'success');
     }
     setShowAccountModal(false);
   };
@@ -64,7 +66,7 @@ export const AccountMaster: React.FC = () => {
           added++;
         }
       });
-      alert(`Imported ${added} accounts from CSV.`);
+      showToast(`Imported ${added} accounts from CSV.`, 'success');
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -133,7 +135,7 @@ export const AccountMaster: React.FC = () => {
                   <td style={{ textAlign: 'center' }}>
                     <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
                       <button className="btn-icon" style={{ color: 'var(--primary)' }} onClick={() => handleEditAccount(a)}><Edit2 size={12} /></button>
-                      <button className="btn-icon" onClick={() => dispatch({ type: 'DELETE_ACCOUNT', payload: a.code })} style={{ color: 'var(--danger)' }}><Trash2 size={12} /></button>
+                      <button className="btn-icon" onClick={() => { dispatch({ type: 'DELETE_ACCOUNT', payload: a.code }); showToast(`Account "${a.name}" deleted.`, 'info'); }} style={{ color: 'var(--danger)' }}><Trash2 size={12} /></button>
                     </div>
                   </td>
                 </tr>

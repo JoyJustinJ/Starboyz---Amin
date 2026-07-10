@@ -23,9 +23,10 @@ const menuSections = [
   {
     title: 'Masters',
     items: [
-      { id: 'accounts', label: 'Account Master', icon: <Users size={15} /> },
-      { id: 'stock', label: 'Stock Management', icon: <Package size={15} /> },
+      { id: 'accounts',   label: 'Account Master',     icon: <Users size={15} /> },
+      { id: 'stock',      label: 'Stock Management',   icon: <Package size={15} /> },
       { id: 'ratemaster', label: 'Rate / Unit Master', icon: <Tag size={15} /> },
+      { id: 'barcodegen', label: 'Barcode Generator',  icon: <Barcode size={15} /> },
     ],
   },
   {

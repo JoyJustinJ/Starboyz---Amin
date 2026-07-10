@@ -3,7 +3,7 @@ import { Search, Plus, Trash2, Printer, CheckCircle, X, CreditCard, Banknote, Pe
 import { useApp } from '../context/AppContext';
 
 export const POS: React.FC = () => {
-  const { state, dispatch, activeScheme, subTotal, schemeDiscount, manualDiscountAmt, taxableAmt, totalTax, netPayable } = useApp();
+  const { state, dispatch, activeScheme, subTotal, schemeDiscount, manualDiscountAmt, taxableAmt, totalTax, netPayable, showToast } = useApp();
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerName, setCustomerName] = useState('');
@@ -41,7 +41,7 @@ export const POS: React.FC = () => {
       }
     });
     setShowPrintModal(false);
-    alert('Bill Generated Successfully!');
+    showToast('Bill Generated Successfully! Stock updated.', 'success');
   };
 
   const fmt = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Save, Printer, RefreshCw, LogOut, Settings, HelpCircle, FileDown, Search } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Save, Printer, RefreshCw, LogOut, Settings, HelpCircle, FileDown, Search, X, Book } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 interface HeaderProps {
@@ -9,21 +9,19 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ toggleSidebar, setActiveTab }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const { state, dispatch } = useApp();
+  const { state, dispatch, showToast } = useApp();
+  const [showHelp, setShowHelp] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // F3 to focus search
       if (e.key === 'F3') {
         e.preventDefault();
         searchInputRef.current?.focus();
       }
-      // Ctrl+S to Save
       if (e.ctrlKey && e.key === 's') {
         e.preventDefault();
         handleSave();
       }
-      // Ctrl+P to Print
       if (e.ctrlKey && e.key === 'p') {
         e.preventDefault();
         window.print();
@@ -31,11 +29,15 @@ export const Header: React.FC<HeaderProps> = ({ toggleSidebar, setActiveTab }) =
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [state]);
 
   const handleSave = () => {
-    localStorage.setItem('master_assist_state', JSON.stringify(state));
-    alert('Current state saved locally.');
+    try {
+      localStorage.setItem('master_assist_state_v3', JSON.stringify({ ...state, cart: [] }));
+      showToast('Data saved to local storage successfully.', 'success');
+    } catch {
+      showToast('Failed to save – storage quota may be full.', 'error');
+    }
   };
 
   const handleExport = () => {
@@ -44,6 +46,7 @@ export const Header: React.FC<HeaderProps> = ({ toggleSidebar, setActiveTab }) =
     dlAnchorElem.setAttribute("href", dataStr);
     dlAnchorElem.setAttribute("download", `master_assist_export_${new Date().toISOString().slice(0, 10)}.json`);
     dlAnchorElem.click();
+    showToast('Export downloaded successfully.', 'success');
   };
 
   return (
@@ -66,6 +69,10 @@ export const Header: React.FC<HeaderProps> = ({ toggleSidebar, setActiveTab }) =
           <span style={{ fontWeight: 600, color: 'white' }}>Master Assist ERP</span>
           <span style={{ color: '#94a3b8' }}>|</span>
           <span style={{ color: '#cbd5e1' }}>Main Branch: City Center</span>
+          <span style={{ color: '#94a3b8' }}>|</span>
+          <span style={{ color: '#86efac', fontSize: 11 }}>
+            {state.items.length} Items · {state.accounts.length} Accounts · {state.sales.length} Sales
+          </span>
         </div>
         
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -83,7 +90,7 @@ export const Header: React.FC<HeaderProps> = ({ toggleSidebar, setActiveTab }) =
           <div style={{ width: '1px', height: '14px', background: 'rgba(255,255,255,0.2)' }}></div>
           
           <button 
-            onClick={() => alert('No help documentation available yet.')}
+            onClick={() => setShowHelp(true)}
             style={{ background: 'transparent', border: 'none', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', fontSize: '12px', transition: 'color 0.2s' }}
             onMouseOver={e => e.currentTarget.style.color = 'white'}
             onMouseOut={e => e.currentTarget.style.color = '#cbd5e1'}
@@ -111,7 +118,7 @@ export const Header: React.FC<HeaderProps> = ({ toggleSidebar, setActiveTab }) =
           <button className="btn" title="Print Document (Ctrl+P)" onClick={() => window.print()}>
             <Printer size={14} className="text-muted" /> Print
           </button>
-          <button className="btn" title="Export to Excel" onClick={handleExport}>
+          <button className="btn" title="Export to JSON" onClick={handleExport}>
             <FileDown size={14} className="text-success" /> Export
           </button>
           <div className="w-px h-6 bg-border mx-1"></div>
@@ -131,7 +138,14 @@ export const Header: React.FC<HeaderProps> = ({ toggleSidebar, setActiveTab }) =
               placeholder="Global Search (F3)..." 
               className="input pl-7 text-xs bg-white h-7"
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && e.currentTarget.value.trim()) {
+                  const q = e.currentTarget.value.trim().toLowerCase();
+                  const match = state.items.find(i => i.name.toLowerCase().includes(q) || i.code.toLowerCase().includes(q));
+                  if (match) {
+                    showToast(`Found: ${match.name} (${match.code}) — Stock: ${match.stock}`, 'info');
+                  } else {
+                    showToast(`No item found for "${q}"`, 'warning');
+                  }
                   e.currentTarget.value = '';
                 }
               }}
@@ -140,6 +154,37 @@ export const Header: React.FC<HeaderProps> = ({ toggleSidebar, setActiveTab }) =
           </div>
         </div>
       </div>
+
+      {/* Help Modal */}
+      {showHelp && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="system-panel" style={{ width: 480, background: 'white', maxHeight: '80vh', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <div className="system-header" style={{ justifyContent: 'space-between' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Book size={14} /> Keyboard Shortcuts & Help</span>
+              <button className="btn-icon" onClick={() => setShowHelp(false)}><X size={14} /></button>
+            </div>
+            <div style={{ padding: 16, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {[
+                ['F3', 'Focus Global Search bar'],
+                ['Ctrl + S', 'Save current state to LocalStorage'],
+                ['Ctrl + P', 'Print current page'],
+                ['F8 (POS)', 'Cash payment checkout'],
+                ['F9 (POS)', 'Card/UPI payment checkout'],
+                ['F10 (POS)', 'Generate & Print Bill'],
+              ].map(([key, desc]) => (
+                <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+                  <code style={{ background: '#f1f3f4', padding: '2px 8px', borderRadius: 3, fontSize: 12, fontWeight: 700, border: '1px solid var(--border-dark)' }}>{key}</code>
+                  <span style={{ color: 'var(--text-muted)' }}>{desc}</span>
+                </div>
+              ))}
+              <div style={{ marginTop: 8, padding: 10, background: '#e8f0fe', borderRadius: 3, fontSize: 12, color: 'var(--primary)' }}>
+                <strong>Master Assist ERP v3.0.1 (Enterprise)</strong><br />
+                All data is auto-persisted to browser LocalStorage. Use Database → Backup to create a portable JSON export.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 };
